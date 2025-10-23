@@ -3,9 +3,9 @@
 from flask_restful import Resource, reqparse
 from dependency_injector.wiring import inject, Provide
 from container import Container
-from servicios.passwordcode import PasswordCodeService
+from servicios.securitycode_service import SecurityCodeService
 
-class PasswordCodeResource(Resource):
+class SecurityCodeResource(Resource):
     """
     Solicita un código para cambio de contraseña.
     Si el usuario existe, se genera un código que se manda por email al usuario.
@@ -17,29 +17,28 @@ class PasswordCodeResource(Resource):
     """
 
     @inject
-    def __init__(self, service: PasswordCodeService = Provide[Container.passwordcode_service]):
-        self.passwordcode_service = service
+    def __init__(self, service: SecurityCodeService = Provide[Container.securitycode_service], logger = Provide[Container.logger]):
+        self.securitycode_service = service        
+        self.logger = logger
 
     def post(self):
         """
         Solo pido el username ya que el usuario no tiene password por lo que no se
         pudo autentificar y por lo tanto no tiene un jwt valido
         """
+        self.logger.debug("")
+
         parser = reqparse.RequestParser()
         parser.add_argument('username',type=str,location='json',required=True)
         args=parser.parse_args()
         username = args['username']
 
-        print(f"DEBUG: PasswordCodeResource")
-        d_sresp = self.passwordcode_service.passwordcode(username=username)
+        d_rsp = self.securitycode_service.gen_passwordcode(username=username)
+        assert isinstance(d_rsp, dict)
 
-        # Preparamos la respuesta del recurso
-        # El codigo se envia por email al username. Siempre devuelvo OK
-        #if d_sresp['success'] == True:
-        #    d_jrsp = { 'rsp': 'OK' }
-        #else:
-        #    d_jrsp = { 'rsp': 'ERR' }
-
-        d_jrsp = { 'rsp': 'OK' }
-        # Retorno la respuesta
-        return d_jrsp, 200
+        status_code = d_rsp.get('status_code',0)
+        if status_code == 200:
+            return {}, 200
+        else:
+            return {}, 502
+        

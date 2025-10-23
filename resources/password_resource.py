@@ -3,7 +3,7 @@
 from flask_restful import Resource, reqparse
 from dependency_injector.wiring import inject, Provide
 from container import Container
-from servicios.passwordchange import PasswordChangeService
+from servicios.password_service import PasswordService
 
 class PasswordChangeResource(Resource):
     """
@@ -12,8 +12,9 @@ class PasswordChangeResource(Resource):
     """
 
     @inject
-    def __init__(self, service: PasswordChangeService = Provide[Container.passwordchange_service]):
-        self.passwordchange_service = service
+    def __init__(self, service: PasswordService = Provide[Container.password_service], logger = Provide[Container.logger]):
+        self.password_service = service        
+        self.logger = logger
 
     def post(self):
         """
@@ -31,17 +32,15 @@ class PasswordChangeResource(Resource):
         password2 = args['password2']
         passwd_code = args['passwd_code']
 
-        print(f"DEBUG: PasswordChangeResource")
-        d_sresp = self.passwordchange_service.passwordchange(username,
+        self.logger.debug("")
+        d_rsp = self.passwordchange_service.passwordchange(username,
                                                             password1,
                                                             password2,
                                                             passwd_code)
+        assert isinstance(d_rsp, dict)
 
-        # Preparamos la respuesta del recurso
-        if d_sresp['success'] == True:
-            d_jrsp = { 'rsp': 'OK' }
+        status_code = d_rsp.get('status_code',0)
+        if status_code == 200:
+            return {}, 200
         else:
-            d_jrsp = { 'rsp': 'ERR' }
-
-        # Retorno la respuesta
-        return d_jrsp, 200
+            return {}, 502

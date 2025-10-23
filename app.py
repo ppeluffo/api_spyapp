@@ -23,61 +23,49 @@ Todos deben devolver siempre un diccionario donde el primer campo es 'success' q
 import logging
 from config import settings
 
-from resources import tests
-from resources import login
-from resources import createuser
-from resources import jwtrenew
-from resources import passwordcode
-from resources import passwordchange
-from resources import datoshistoricos
-from resources import datosonlinedlglist
-
-from container import Container
-
 from flask import Flask
 from flask_restful import Api
 from flask_jwt_extended import JWTManager
 
-def create_app():
+from resources import login_resource
+from resources import createuser_resource
+from resources import jwt_resource
+from resources import securitycode_resource
+from resources import password_resource
+
+from utilidades.login_config import configure_logger
+
+from container import Container
+
+def create_app(gunicorn: bool = False):
+
     app = Flask(__name__)
 
     # Setup the Flask-JWT-Extended extension
     app.config["JWT_SECRET_KEY"] = settings.JWT_SECRET_KEY
     jwt = JWTManager(app)
-
     api = Api(app)
 
     container = Container()
+    # Sobrescribir logger según modo
+    container.logger.override(configure_logger("api-spyapp", gunicorn=gunicorn))
     container.init_resources()
     container.wire(modules=[__name__])
-    #container.init_database_local()
 
-    api.add_resource( tests.TestNoParams, '/api_spyapp/testnoparams')
-    api.add_resource( tests.TestWithParams, '/api_spyapp/testwithparams')
-    api.add_resource( tests.TestTokensGenToken, '/api_spyapp/test_gentokens')
-    api.add_resource( tests.TestTokensValidateToken, '/api_spyapp/test_validatetokens')
-
-    api.add_resource( login.LoginResource, '/api_spyapp/login')
-    api.add_resource( createuser.CreateUserResource, '/api_spyapp/create_user')
-    api.add_resource( jwtrenew.JWTRenewResource, '/api_spyapp/jwt_renew') 
-    api.add_resource( passwordcode.PasswordCodeResource, '/api_spyapp/gen_password_code')
-    api.add_resource( passwordchange.PasswordChangeResource, '/api_spyapp/password_change')
-    api.add_resource( datoshistoricos.DatosHistoricosResource, '/api_spyapp/datos_historicos')
-    api.add_resource( datosonlinedlglist.DatosOnlineDlgListResource, '/api_spyapp/datos_online_dlglist')
-#    api.add_resource( datosonline.DatosOnlineTreeResource, '/api_spyapp/datos_online_tree')
-
-    # Lineas para que cuando corre desde gunicorn utilize el log handle de este
-    # https://trstringer.com/logging-flask-gunicorn-the-manageable-way/
+    api.add_resource( login_resource.LoginResource, '/api_spyapp/login')
+    api.add_resource( createuser_resource.CreateUserResource, '/api_spyapp/create_user')
+    api.add_resource( jwt_resource.JWTRenewResource, '/api_spyapp/jwt_renew') 
+    api.add_resource( securitycode_resource.SecurityCodeResource, '/api_spyapp/gen_password_code')
+    api.add_resource( password_resource.PasswordChangeResource, '/api_spyapp/password_change')
 
     return app
 
 if __name__ != '__main__':
-    # SOLO PARA TESTING !!!
     gunicorn_logger = logging.getLogger('gunicorn.error')
-    app = create_app()
+    app = create_app(gunicorn=True)
     app.logger.handlers = gunicorn_logger.handlers
     app.logger.setLevel(gunicorn_logger.level)
-    app.logger.info('Starting Spy APP api...')
+    app.logger.info('Starting API SpyAPP...')
 
 
 # Lineas para cuando corre en modo independiente
